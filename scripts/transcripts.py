@@ -18,6 +18,7 @@ e.g. the audience-retention export from YouTube Studio reduced to those two colu
 import argparse
 import csv
 import json
+import random
 import re
 import sys
 import time
@@ -135,13 +136,35 @@ def cmd_fetch(args):
             failed += 1
             print(f"none  {vid}  {type(e).__name__}")
         except (RequestBlocked, IpBlocked):
-            print("YouTube is blocking transcript requests from this IP; stopping. Try again later or configure a proxy.", file=sys.stderr)
-            return 2
+            if not args.patient:
+                print("YouTube is blocking transcript requests from this IP; stopping. Try again later, or use --patient.", file=sys.stderr)
+                return 2
+            # Long unattended runs: wait the block out (10 min, doubling to 1 h), then carry on from here.
+            wait = 600
+            while True:
+                print(f"{now()}  blocked after {got} new transcripts; waiting {wait // 60} min", flush=True)
+                time.sleep(wait)
+                try:
+                    data = fetch_one(api, vid, args.lang, args.translate)
+                    write_json(path, data)
+                    got += 1
+                    print(f"{now()}  unblocked; ok {vid}", flush=True)
+                    break
+                except (RequestBlocked, IpBlocked):
+                    wait = min(wait * 2, 3600)
+                except PERMANENT as e:
+                    write_json(path, {"videoId": vid, "error": type(e).__name__, "fetchedAt": now()})
+                    failed += 1
+                    break
+                except Exception:
+                    break  # transient; this video is retried on the next run
         except Exception as e:  # network hiccups etc.: don't cache, retry next run
             failed += 1
             print(f"fail  {vid}  {type(e).__name__}: {e}".splitlines()[0])
+        if (got + failed) % 100 == 0 and got + failed:
+            print(f"{now()}  progress: {n + 1}/{len(ids)} checked, {got} fetched, {skipped} cached, {failed} without", flush=True)
         if n < len(ids) - 1:
-            time.sleep(args.delay)  # be gentle; bursts get the IP blocked
+            time.sleep(args.delay * random.uniform(0.7, 1.3))  # be gentle and irregular; bursts get the IP blocked
     print(f"done: {got} fetched, {skipped} cached, {failed} without transcript")
     return 0
 
@@ -229,6 +252,7 @@ def main():
     f.add_argument("--trending", type=int, default=0, metavar="N", help="also fetch the top N videos from the last trend scan")
     f.add_argument("--lang", nargs="+", default=["hi", "en"], help="preferred caption languages, in order (default: hi en)")
     f.add_argument("--translate", metavar="CODE", help="ask YouTube to translate captions into this language, e.g. en")
+    f.add_argument("--patient", action="store_true", help="on a YouTube block, wait it out (10 min to 1 h) and continue instead of stopping")
     f.add_argument("--force", action="store_true", help="refetch even if cached")
     f.add_argument("--delay", type=float, default=1.5, help="seconds between requests (default 1.5)")
     sub.add_parser("corpus", help="build data/corpus/youtube.json from transcripts + retention CSVs")

@@ -45,6 +45,8 @@ Keys go in `.env.local` (see `.env.example`). Without them the app still runs:
 .venv/bin/python scripts/transcripts.py corpus                         # writes data/corpus/youtube.json
 ```
 
+For long lists (thousands of videos) add `--ids-file ids.txt --patient`: on a YouTube block it waits (10 min, doubling to 1 h) and continues; rerunning skips everything already fetched. `scripts/export_dataset.py` writes fetched transcripts into the Indian Micro-Drama Market Dataset workbook (`data/dataset/`, gitignored).
+
 The app picks up the new corpus without a restart. Transcripts, retention files and `youtube.json` are gitignored so your data stays out of the public repo.
 
 Limits: captions give **what is said and when**, not retention; YouTube only gives retention to the channel owner (Studio export or YouTube Analytics API). Videos with no captions are skipped. YouTube rate-limits caption requests and blocks most cloud IPs, so on a server this needs a proxy (the library supports one).
