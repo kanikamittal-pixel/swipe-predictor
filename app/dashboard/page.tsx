@@ -9,6 +9,7 @@ type Status = {
   claude: boolean;
   youtube: boolean;
   corpus: { sample: boolean; dramas: number; beats: number };
+  transcripts: { ready: boolean; ok: number; none: number };
   rubric: { version: string; note?: string; criteria: { id: string; name: string; weight: number }[] };
   scanIntervalHours: number;
 };
@@ -30,6 +31,18 @@ function DataTab({ s }: { s: Status | null }) {
           As soon as one non-sample file exists, the sample is ignored.
         </p>
         <div className="notice">Waiting on: historical YouTube retention + scripts. Retrieval is BM25 today and can move to embeddings once the corpus size justifies it.</div>
+      </div>
+      <div className="panel pad">
+        <h3>Transcripts · youtube-transcript-api</h3>
+        <p className="muted">
+          {s.transcripts.ready ? "Python fetcher ready" : "Python fetcher not set up (see README)"} · <b>{s.transcripts.ok}</b> transcripts cached
+          {s.transcripts.none > 0 && <>, {s.transcripts.none} videos without captions</>}.
+        </p>
+        <p className="muted" style={{ fontSize: 14 }}>
+          Each trend scan pulls captions for the fastest-growing videos and tags topics from what is actually said, not just the title.
+          To grow the RAG corpus: fetch transcripts, put retention as <code>data/retention/&lt;videoId&gt;.csv</code> (seconds, retention), then run{" "}
+          <code>.venv/bin/python scripts/transcripts.py corpus</code>. Transcript lines become timed beats, so every suggestion links to the exact second.
+        </p>
       </div>
       <div className="panel pad">
         <h3>Rubric · {s.rubric.version}</h3>

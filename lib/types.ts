@@ -90,6 +90,7 @@ export type VideoStat = {
   viewsPerHour: number;
   likeRate: number; // likes / views
   topics: string[];
+  hasTranscript?: boolean; // captions fetched via youtube-transcript-api and used for tagging
 };
 
 export type TopicTrend = {

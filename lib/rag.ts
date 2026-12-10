@@ -1,3 +1,5 @@
+import { promises as fs } from "fs";
+import path from "path";
 import { listCorpusFiles, readData } from "./store";
 import type { CorpusDrama, Evidence } from "./types";
 
@@ -45,9 +47,14 @@ const median = (xs: number[]) => {
   return s[Math.floor(s.length / 2)];
 };
 
+let cacheKey = "";
+
 export async function loadCorpus() {
-  if (cache) return cache;
   const files = await listCorpusFiles();
+  // Rebuild when a corpus file is added or rewritten (e.g. by `scripts/transcripts.py corpus`).
+  const key = (await Promise.all(files.map(async (f) => `${f}@${(await fs.stat(path.join(process.cwd(), "data", f)).catch(() => null))?.mtimeMs}`))).join("|");
+  if (cache && key === cacheKey) return cache;
+  cacheKey = key;
   const sets = await Promise.all(
     files.map((f) => readData<{ sample?: boolean; dramas: CorpusDrama[] }>(f, { dramas: [] })),
   );

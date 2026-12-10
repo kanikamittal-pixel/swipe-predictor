@@ -109,7 +109,10 @@ export function Trends() {
                       {v.videoId.startsWith("SAMPLE") ? v.title : <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noreferrer">{v.title}</a>}
                     </td>
                     <td>{v.channelName}</td>
-                    <td>{v.topics.map((t) => <span key={t} className="tag">{t}</span>)}</td>
+                    <td>
+                      {v.topics.map((t) => <span key={t} className="tag">{t}</span>)}
+                      {v.hasTranscript && <span className="tag" title="Tagged from the opening lines of its captions (youtube-transcript-api)" style={{ opacity: 0.7 }}>from transcript</span>}
+                    </td>
                     <td>{n(v.views)}</td>
                     <td><b>{n(v.viewsPerHour)}</b></td>
                     <td>{(v.likeRate * 100).toFixed(1)}%</td>

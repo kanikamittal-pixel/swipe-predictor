@@ -4,3 +4,10 @@ node_modules
 data/runtime/
 next-env.d.ts
 *.tsbuildinfo
+
+# Python (youtube-transcript-api)
+.venv/
+__pycache__/
+# your own data: keep out of the public repo
+data/retention/
+data/corpus/youtube.json

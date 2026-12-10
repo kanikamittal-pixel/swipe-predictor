@@ -3,10 +3,13 @@ import { z } from "zod/v4";
 import { claudeClient } from "./analyze";
 import { readData, readRuntime, writeRuntime } from "./store";
 import type { Channel, TopicTrend, TrendSnapshot, VideoStat } from "./types";
+import { fetchTranscripts, transcriptOpening } from "./transcripts";
 import { getChannel, recentVideoIds, videoDetails } from "./youtube";
 
 export const MAX_MONITORED = 10;
 const WINDOW_DAYS = 14;
+// Fastest-growing videos per scan whose captions are pulled for topic tagging (cached after the first fetch).
+const TRANSCRIPTS_PER_SCAN = Number(process.env.TRANSCRIPTS_PER_SCAN ?? 15);
 
 // ---------- channel list + monitored selection ----------
 
@@ -32,14 +35,14 @@ export async function setMonitored(handles: string[]) {
 
 // Micro-drama trope lexicon, used when Claude is unavailable and as a hint when it is.
 const TROPES: Record<string, string[]> = {
-  "CEO / billionaire romance": ["ceo", "billionaire", "tycoon", "boss", "rich husband", "crorepati"],
+  "CEO / billionaire romance": ["ceo", "billionaire", "tycoon", "boss", "rich husband", "crorepati", "करोड़पति", "अरबपति"],
   "Hidden identity / secret heir": ["hidden identity", "secret", "heiress", "heir", "disguised", "undercover", "real identity"],
-  Revenge: ["revenge", "badla", "payback", "regret", "comeback"],
+  Revenge: ["revenge", "badla", "payback", "regret", "comeback", "बदला"],
   "Contract / fake marriage": ["contract marriage", "contract wife", "fake marriage", "contract", "arranged"],
-  "Divorce & second chance": ["divorce", "ex-wife", "ex-husband", "remarry", "second chance"],
-  "Pregnancy / secret baby": ["pregnant", "baby", "twins", "secret child", "kids"],
-  "Saas-bahu / family drama": ["saas", "bahu", "mother-in-law", "in-laws", "sasural", "family"],
-  "Cheating / betrayal": ["cheat", "affair", "betray", "mistress", "dhokha"],
+  "Divorce & second chance": ["divorce", "ex-wife", "ex-husband", "remarry", "second chance", "तलाक"],
+  "Pregnancy / secret baby": ["pregnant", "baby", "twins", "secret child", "kids", "बच्चा", "प्रेग्नेंट"],
+  "Saas-bahu / family drama": ["saas", "bahu", "mother-in-law", "in-laws", "sasural", "family", "सास", "बहू", "ससुराल"],
+  "Cheating / betrayal": ["cheat", "affair", "betray", "mistress", "dhokha", "धोखा"],
   "Mafia / dangerous lover": ["mafia", "gangster", "don", "alpha", "dangerous"],
   "Werewolf / fantasy": ["werewolf", "alpha king", "luna", "vampire", "dragon", "goddess"],
   "Rebirth / time travel": ["reborn", "rebirth", "time travel", "second life", "transmigrat"],
@@ -59,7 +62,7 @@ const TopicSchema = z.object({
   videos: z.array(z.object({ id: z.string(), topics: z.array(z.string()) })),
 });
 
-async function claudeTopics(videos: { id: string; title: string; tags: string[]; description: string }[]) {
+async function claudeTopics(videos: { id: string; title: string; tags: string[]; description: string; transcript: string }[]) {
   const client = claudeClient();
   if (!client || !videos.length) return null;
   try {
@@ -72,11 +75,13 @@ async function claudeTopics(videos: { id: string; title: string; tags: string[];
       system:
         "You tag micro-drama YouTube videos with 1-3 story tropes/topics each. Prefer these canonical labels when they fit: " +
         Object.keys(TROPES).join("; ") +
-        ". Coin a short new label (2-4 words) only for a clearly new trend. Return every id.",
+        ". Coin a short new label (2-4 words) only for a clearly new trend. `transcript` (when present) is the opening of the video's captions, possibly Hindi or auto-generated; trust it over a clickbait title. Return every id.",
       messages: [
         {
           role: "user",
-          content: JSON.stringify(videos.map((v) => ({ id: v.id, title: v.title, tags: v.tags.slice(0, 10), description: v.description.slice(0, 200) }))),
+          content: JSON.stringify(
+            videos.map((v) => ({ id: v.id, title: v.title, tags: v.tags.slice(0, 10), description: v.description.slice(0, 200), transcript: v.transcript || undefined })),
+          ),
         },
       ],
     });
@@ -165,8 +170,19 @@ async function doScan(reason: string): Promise<TrendSnapshot> {
   );
   await writeRuntime("channel-meta.json", meta);
 
-  const tagged = await claudeTopics(raw.map((r) => ({ id: r.v.id, title: r.v.title, tags: r.v.tags, description: r.v.description })));
   const now = Date.now();
+  // Titles are clickbait; the first lines of dialogue say what the story actually is.
+  const fastest = [...raw]
+    .sort((a, b) => b.v.views / Math.max(1, now - +new Date(b.v.publishedAt)) - a.v.views / Math.max(1, now - +new Date(a.v.publishedAt)))
+    .slice(0, TRANSCRIPTS_PER_SCAN)
+    .map((r) => r.v.id);
+  const tx = await fetchTranscripts(fastest);
+  if (tx) console.log(`[scan] ${tx}`);
+  const openings = new Map(await Promise.all(raw.map(async (r) => [r.v.id, await transcriptOpening(r.v.id)] as const)));
+
+  const tagged = await claudeTopics(
+    raw.map((r) => ({ id: r.v.id, title: r.v.title, tags: r.v.tags, description: r.v.description, transcript: openings.get(r.v.id) ?? "" })),
+  );
   const videos: VideoStat[] = raw.map(({ ch, v }) => {
     const hours = Math.max(1, (now - new Date(v.publishedAt).getTime()) / 3600_000);
     return {
@@ -182,7 +198,8 @@ async function doScan(reason: string): Promise<TrendSnapshot> {
       comments: v.comments,
       viewsPerHour: Math.round(v.views / hours),
       likeRate: v.views ? v.likes / v.views : 0,
-      topics: tagged?.get(v.id)?.length ? tagged.get(v.id)! : lexiconTopics(`${v.title} ${v.tags.join(" ")} ${v.description.slice(0, 300)}`),
+      topics: tagged?.get(v.id)?.length ? tagged.get(v.id)! : lexiconTopics(`${v.title} ${v.tags.join(" ")} ${v.description.slice(0, 300)} ${openings.get(v.id) ?? ""}`),
+      hasTranscript: !!openings.get(v.id),
     };
   });
   videos.sort((a, b) => b.viewsPerHour - a.viewsPerHour);

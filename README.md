@@ -11,6 +11,12 @@ npm install
 npm run dev          # http://localhost:3100  (story)  ·  /dashboard (app)
 ```
 
+Optional, for transcripts (Python 3.10+):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
 Keys go in `.env.local` (see `.env.example`). Without them the app still runs:
 
 | Key | Without it |
@@ -26,12 +32,29 @@ Keys go in `.env.local` (see `.env.example`). Without them the app still runs:
 3. `lib/rag.ts` retrieves similar beats from `data/corpus/*.json` (BM25) with their real retention drop. Beats that held viewers better than the median at the same position become "learn from" examples, with a `youtube.com/watch?v=…&t=…s` link.
 4. `lib/analyze.ts` combines both into a per-beat swipe risk and a predicted retention curve. In Claude mode the model may only cite example keys that retrieval returned, so links can't be invented.
 
+## Transcripts (youtube-transcript-api)
+
+`scripts/transcripts.py` pulls YouTube captions (manual first, then auto-generated; Hindi, then English, then whatever exists) into `data/runtime/transcripts/<videoId>.json`.
+
+- **Trend monitor:** each scan fetches captions for the 15 fastest-growing videos (`TRANSCRIPTS_PER_SCAN`) and tags topics from the opening dialogue, not just the clickbait title. Videos tagged this way show "from transcript".
+- **RAG corpus:** transcript lines become timed beats. Add retention for a video as `data/retention/<videoId>.csv` (`seconds,retention`, 0-1 or %), then build the corpus:
+
+```bash
+.venv/bin/python scripts/transcripts.py fetch <videoId or URL> ...   # or: fetch --trending 20
+.venv/bin/python scripts/transcripts.py corpus                         # writes data/corpus/youtube.json
+```
+
+The app picks up the new corpus without a restart. Transcripts, retention files and `youtube.json` are gitignored so your data stays out of the public repo.
+
+Limits: captions give **what is said and when**, not retention; YouTube only gives retention to the channel owner (Studio export or YouTube Analytics API). Videos with no captions are skipped. YouTube rate-limits caption requests and blocks most cloud IPs, so on a server this needs a proxy (the library supports one).
+
 ## Data still to plug in
 
 - **Historical corpus** → `data/corpus/<anything>.json`. Shape is in `data/corpus/sample.json`. Once any non-sample file exists, the sample is ignored.
 - **Rubric** → replace `data/rubric.json` (read on every request).
 - **Channel list (Excel)** → `data/channels.json` (`handle`, `name`, `language`).
 - **YouTube Data API v3 key** → `.env.local`.
+- **Retention per video** → `data/retention/<videoId>.csv`, joined with transcripts (see above).
 
 ## Before deploying (not done yet)
 
