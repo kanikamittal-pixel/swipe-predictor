@@ -1,23 +1,27 @@
 """Write fetched transcripts into the Indian Micro-Drama Market Dataset workbook.
 
-- cliffhanger_pairs: fills the yellow last-15s / first-3s transcript columns for every pair
-  whose videos have been fetched.
-- transcripts (new sheet): one row per fetched video with its full timestamped transcript.
-Run it any time while `transcripts.py fetch --patient` is still going; it uses whatever is done.
+- cliffhanger_pairs: fills the yellow last-15s / first-3s transcript columns for every pair.
+- transcripts (new sheet): one row per video with its full timestamped transcript.
+Real captions are used where fetched; otherwise the MOCK from scripts/mock_transcripts.py,
+labelled MOCK (orange rows, "[MOCK]" prefix). Rerun any time: new real captions replace mocks.
 
 usage: .venv/bin/python scripts/export_dataset.py [in.xlsx] [out.xlsx]
 """
 import json
+import re
 import sys
 from pathlib import Path
 
 import openpyxl
+from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 
 ROOT = Path(__file__).resolve().parent.parent
 src = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "data/dataset/Indian_Microdrama_Market_Dataset_15k.xlsx")
 out = sys.argv[2] if len(sys.argv) > 2 else src.replace(".xlsx", "_transcripts.xlsx")
 tdir = ROOT / "data/runtime/transcripts"
+mdir = ROOT / "data/runtime/transcripts_mock"  # scripts/mock_transcripts.py
+MOCK_NOTE = "[MOCK - generated from this video's title, synopsis, trope, length and brand patterns. Not real dialogue.]"
 wb = openpyxl.load_workbook(src)
 
 # video facts from the master table
@@ -31,13 +35,29 @@ for r in vws.iter_rows(min_row=3, values_only=True):
 
 
 def load(vid):
+    """(transcript, status, source): a real transcript when we have one, else the mock."""
     p = tdir / f"{vid}.json"
-    if not p.exists():
-        return None, "not fetched"
-    t = json.loads(p.read_text())
-    if "snippets" not in t:
-        return None, {"TranscriptsDisabled": "captions disabled", "NoTranscriptFound": "no captions", "VideoUnavailable": "video unavailable"}.get(t.get("error"), t.get("error", "error"))
-    return t, "ok"
+    status = "not fetched yet"
+    if p.exists():
+        t = json.loads(p.read_text())
+        if "snippets" in t:
+            return t, "real captions", "REAL"
+        status = {"TranscriptsDisabled": "captions disabled", "NoTranscriptFound": "no captions", "VideoUnavailable": "video unavailable"}.get(t.get("error"), t.get("error", "error"))
+    m = mdir / f"{vid}.json"
+    if m.exists():
+        return json.loads(m.read_text()), f"{status} -> mock", "MOCK"
+    return None, status, None
+
+
+ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def safe(x):
+    """Keep text as text: no control chars, and never let a leading '=' become a formula."""
+    if not isinstance(x, str):
+        return x
+    x = ILLEGAL.sub("", x)
+    return "'" + x if x.startswith("=") else x
 
 
 def mmss(s):
@@ -57,62 +77,79 @@ for row in range(3, ws.max_row + 1):
     used.setdefault(fv, set()).add("from (last 15s)")
     used.setdefault(tv, set()).add("to (first 3s)")
 
-    t, _ = load(fv)
+    t, _, src = load(fv)
+    tag = "[MOCK] " if src == "MOCK" else ""
     if t and t["snippets"]:
         dur = videos.get(fv, [None] * len(hdr))[vi["duration_sec"]] or t["snippets"][-1]["end"]
         # caption lines overlapping the last 15 seconds of the video
         txt = " ".join(s["text"] for s in t["snippets"] if s["end"] > float(dur) - 15)
         # captions exist but none in the window = no dialogue there (music/action), which matters for hooks
-        ws.cell(row, h["from_ep_last15s_transcript"]).value = txt or "[no dialogue in last 15s]"
+        ws.cell(row, h["from_ep_last15s_transcript"]).value = safe(tag + (txt or "[no dialogue in last 15s]"))
         filled_q += 1
-    t, _ = load(tv)
+    t, _, src = load(tv)
+    tag = "[MOCK] " if src == "MOCK" else ""
     if t and t["snippets"]:
         # caption lines that start in the first 3 seconds
         txt = " ".join(s["text"] for s in t["snippets"] if s["start"] < 3)
-        ws.cell(row, h["to_ep_first3s_transcript"]).value = txt or "[no dialogue in first 3s]"
+        ws.cell(row, h["to_ep_first3s_transcript"]).value = safe(tag + (txt or "[no dialogue in first 3s]"))
         filled_r += 1
 
 # new sheet: one row per video with the full timestamped transcript
 if "transcripts" in wb.sheetnames:
     del wb["transcripts"]
 ts = wb.create_sheet("transcripts")
-cols = ["video_id", "url", "used_in_pairs_as", "platform_brand", "title", "duration_sec", "status",
-        "caption_language", "auto_generated", "caption_lines", "transcript_timestamped"]
+cols = ["video_id", "url", "source", "status", "used_in_pairs_as", "platform_brand", "language", "format", "title",
+        "duration_sec", "transcript_language", "lines", "mock_based_on", "transcript_timestamped"]
 ts.append(cols)
 head_font, head_fill = Font(name="Arial", bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F3864")
 for c in ts[1]:
     c.font, c.fill = head_font, head_fill
+ts["C1"].comment = Comment("REAL = YouTube captions (youtube-transcript-api).\nMOCK = generated by scripts/mock_transcripts.py from the video's own title, synopsis, trope, hook style, length and its brand's real sign-off. Not real dialogue: keep MOCK rows out of any analysis that needs what was actually said.", "Swipe Predictor")
+mock_fill = PatternFill("solid", fgColor="FCE4D6")
 stats = {}
 LIMIT = 32000  # Excel cell max is 32,767 characters
-# every dataset video that has been fetched (with or without captions), pairs roles noted
-fetched = [v for v in videos if (tdir / f"{v}.json").exists()]
-for vid in sorted(fetched, key=lambda v: (videos.get(v, ("",) * len(hdr))[vi["platform_brand"]] or "", v)):
-    r = videos.get(vid)
-    t, status = load(vid)
+for vid in sorted(videos, key=lambda v: (videos[v][vi["platform_brand"]] or "", v)):
+    r = videos[vid]
+    t, status, src = load(vid)
     stats[status] = stats.get(status, 0) + 1
-    text = ""
+    text, basis = "", None
     if t:
         text = "\n".join(f"[{mmss(s['start'])}] {s['text']}" for s in t["snippets"])
+        if src == "MOCK":
+            text = MOCK_NOTE + "\n" + text
+            b = t.get("basis", {})
+            basis = "; ".join(x for x in [
+                f"story: {b.get('story_family')} (trope {b.get('from_trope')})",
+                f"opening: {b.get('opening_from')}",
+                "synopsis line used" if b.get("synopsis_line_used") else None,
+                f"cast: {b.get('cast_from')}",
+                f"sign-off: {b.get('sign_off')}",
+                b.get("note"),
+                b.get("language") if "used" in str(b.get("language")) else None,
+            ] if x)
         if len(text) > LIMIT:
-            text = text[:LIMIT] + "\n…[truncated: full transcript in data/runtime/transcripts/" + vid + ".json]"
-    ts.append([
-        vid, f"https://www.youtube.com/watch?v={vid}", ", ".join(sorted(used.get(vid, []))),
-        r[vi["platform_brand"]] if r else None, r[vi["title"]] if r else None, r[vi["duration_sec"]] if r else None,
-        status, t.get("language") if t else None, t.get("isGenerated") if t else None,
-        len(t["snippets"]) if t else 0, text,
-    ])
+            folder = "transcripts_mock" if src == "MOCK" else "transcripts"
+            text = text[:LIMIT] + f"\n…[truncated: full transcript in data/runtime/{folder}/{vid}.json]"
+    ts.append([safe(x) for x in [
+        vid, f"https://www.youtube.com/watch?v={vid}", src or "NONE", status, ", ".join(sorted(used.get(vid, []))),
+        r[vi["platform_brand"]], r[vi["language"]], r[vi["format"]], r[vi["title"]], r[vi["duration_sec"]],
+        t.get("language") if t else None, len(t["snippets"]) if t else 0, basis, text,
+    ]])
+body_font = Font(name="Arial", size=10)
 for row in ts.iter_rows(min_row=2):
+    mock = row[2].value == "MOCK"
     for c in row:
-        c.font = Font(name="Arial", size=10)
-    row[10].alignment = Alignment(wrap_text=True, vertical="top")
-    row[4].alignment = Alignment(wrap_text=True, vertical="top")
-for col, w in zip("ABCDEFGHIJK", [14, 22, 20, 16, 40, 11, 16, 18, 13, 12, 90]):
+        c.font = body_font
+        if mock:
+            c.fill = mock_fill
+    row[13].alignment = Alignment(wrap_text=True, vertical="top")
+for col, w in zip("ABCDEFGHIJKLMN", [14, 22, 8, 22, 18, 16, 18, 12, 40, 11, 14, 8, 40, 90]):
     ts.column_dimensions[col].width = w
 ts.freeze_panes = "A2"
-ts.auto_filter.ref = f"A1:K{ts.max_row}"
+ts.auto_filter.ref = f"A1:N{ts.max_row}"
 
 # openpyxl drops cached formula results; make Excel/Numbers recompute every formula on open
 from openpyxl.workbook.properties import CalcProperties
 wb.calculation = CalcProperties(fullCalcOnLoad=True)
 wb.save(out)
-print(json.dumps({"out": out, "dataset_videos": len(videos), "fetched": len(fetched), "pairs": pairs, "last15s_filled": filled_q, "first3s_filled": filled_r, "status": stats}))
+print(json.dumps({"out": out, "dataset_videos": len(videos), "pairs": pairs, "last15s_filled": filled_q, "first3s_filled": filled_r, "status": stats}))
