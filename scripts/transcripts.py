@@ -8,6 +8,7 @@
 Examples
   .venv/bin/python scripts/transcripts.py fetch dQw4w9WgXcQ abc123XYZ00
   .venv/bin/python scripts/transcripts.py fetch --trending 20      # top videos from the last trend scan
+  .venv/bin/python scripts/transcripts.py fetch --ids-file ids.txt  # one id/URL per line
   .venv/bin/python scripts/transcripts.py corpus
 
 Retention CSV: two columns, seconds and retention (0-1 or 0-100), one row per point,
@@ -103,6 +104,8 @@ def fetch_one(api, vid, langs, translate):
 
 def cmd_fetch(args):
     ids = [video_id(x) for x in args.ids]
+    if args.ids_file:  # one id/URL per line; safer than argv for ids starting with "-"
+        ids += [video_id(l.strip()) for l in Path(args.ids_file).read_text().splitlines() if l.strip()]
     if args.trending:
         trends = json.loads(TRENDS.read_text()) if TRENDS.exists() else {}
         ids += [v["videoId"] for v in trends.get("videos", [])[: args.trending]]
@@ -222,6 +225,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="download transcripts")
     f.add_argument("ids", nargs="*", help="video ids or YouTube URLs")
+    f.add_argument("--ids-file", metavar="FILE", help="file with one video id or URL per line")
     f.add_argument("--trending", type=int, default=0, metavar="N", help="also fetch the top N videos from the last trend scan")
     f.add_argument("--lang", nargs="+", default=["hi", "en"], help="preferred caption languages, in order (default: hi en)")
     f.add_argument("--translate", metavar="CODE", help="ask YouTube to translate captions into this language, e.g. en")

@@ -11,3 +11,4 @@ __pycache__/
 # your own data: keep out of the public repo
 data/retention/
 data/corpus/youtube.json
+data/dataset/
