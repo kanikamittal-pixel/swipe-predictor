@@ -46,13 +46,15 @@ export function Trends() {
         </div>
         <span className="spacer" />
         {snap?.source === "sample" && <span className="pill off"><span className="dot" />Sample data</span>}
+        {snap?.source === "feed" && <span className="pill" title="Latest 15 uploads per channel from YouTube's public feeds. Add YOUTUBE_API_KEY for 30 per channel plus duration and comments."><span className="dot" />Live · public feeds</span>}
+        {snap?.source === "youtube" && <span className="pill"><span className="dot" />Live · YouTube API</span>}
         <button className="btn btn-primary btn-sm" onClick={scan} disabled={busy}>
           {busy ? <><span className="spin" /> Scanning…</> : "Run scan now"}
         </button>
       </div>
       {snap?.source === "sample" && (
         <div className="notice" style={{ marginBottom: 14 }}>
-          No <code>YOUTUBE_API_KEY</code> yet, so this is illustrative sample data. Add the key to <code>.env.local</code> and run a scan to pull the monitored channels.
+          YouTube could not be reached on the last scan, so this is illustrative sample data. Run a scan again once you are online.
         </div>
       )}
       {snap?.errors.length ? (
@@ -129,7 +131,7 @@ export function Trends() {
 }
 
 export function Channels() {
-  const [data, setData] = useState<{ sample: boolean; max: number; monitored: string[]; channels: Channel[] } | null>(null);
+  const [data, setData] = useState<{ sample: boolean; note?: string; max: number; monitored: string[]; channels: Channel[] } | null>(null);
   const [sel, setSel] = useState<string[]>([]);
   const [saved, setSaved] = useState("");
 
@@ -157,9 +159,9 @@ export function Channels() {
         {saved && <span className="muted" style={{ fontSize: 13 }}>{saved}</span>}
         <button className="btn btn-primary btn-sm" onClick={save}>Save selection</button>
       </div>
-      {data.sample && (
+      {(data.sample || data.note) && (
         <div className="notice" style={{ marginBottom: 14 }}>
-          Placeholder channel list. It will be replaced by the channels in your Excel sheet (<code>data/channels.json</code>).
+          {data.note ?? "Placeholder channel list. It will be replaced by the channels in your Excel sheet."} (<code>data/channels.json</code>)
         </div>
       )}
       <div className="chan-grid">

@@ -5,10 +5,11 @@ import type { Channel } from "@/lib/types";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const { sample, channels } = await allChannels();
+  const { sample, note, channels } = await allChannels();
   const meta = await readRuntime<Record<string, Partial<Channel>>>("channel-meta.json", {});
   return Response.json({
     sample,
+    note,
     max: MAX_MONITORED,
     monitored: await getMonitored(),
     channels: channels.map((c) => ({ ...c, ...meta[c.handle] })),

@@ -105,7 +105,7 @@ export type TopicTrend = {
 
 export type TrendSnapshot = {
   scannedAt: string;
-  source: "youtube" | "sample";
+  source: "youtube" | "feed" | "sample"; // feed = public channel feeds, used when there is no API key
   windowDays: number;
   channelsScanned: string[];
   errors: string[];

@@ -22,7 +22,8 @@ Keys go in `.env.local` (see `.env.example`). Without them the app still runs:
 | Key | Without it |
 |---|---|
 | `ANTHROPIC_API_KEY` | Analyzer uses rubric rules + retrieval ("Rubric + RAG"). With it, Claude (`claude-opus-5-5`) writes the diagnosis from the same rubric + retrieved evidence. |
-| `YOUTUBE_API_KEY` | Trend monitor shows labelled sample data. |
+| `YOUTUBE_API_KEY` | Trend monitor still scans the real channels through YouTube's public feeds (latest 15 uploads each, views + likes). The key adds 30 uploads per channel, duration and comments. |
+| `ADMIN_PASSWORD` | No login. Set it to put the dashboard and API behind a password (do this before deploying). |
 | `SCAN_INTERVAL_HOURS` | Defaults to 4. `0` turns the background scheduler off. |
 
 ## How the analyzer works
@@ -52,12 +53,13 @@ Limits: captions give **what is said and when**, not retention; YouTube only giv
 
 - **Historical corpus** → `data/corpus/<anything>.json`. Shape is in `data/corpus/sample.json`. Once any non-sample file exists, the sample is ignored.
 - **Rubric** → replace `data/rubric.json` (read on every request).
-- **Channel list (Excel)** → `data/channels.json` (`handle`, `name`, `language`).
+- **Channel list (Excel)** → `data/channels.json` (`handle`, `name`, `language`, optional `channelId`). Until then it holds 13 real micro-drama channels checked on YouTube (ReelShort, DramaBox, DramaWave, NetShort, ShortMax, Kuku TV, Story TV, Drama Deewana Hindi, StardustTV, MoboReels, FlickReels, Chai Shots, Bullet).
 - **YouTube Data API v3 key** → `.env.local`.
 - **Retention per video** → `data/retention/<videoId>.csv`, joined with transcripts (see above).
 
 ## Before deploying (not done yet)
 
 - Storage is JSON files in `data/runtime/`, so it needs a database on Vercel.
-- The dashboard needs an admin login, as in Podcast Intelligence.
+- Set `ADMIN_PASSWORD` (login is built: `proxy.ts` guards `/dashboard` and `/api/*`; the story page stays public).
+- Transcript fetching needs a proxy on a server (YouTube blocks most cloud IPs), or keep running it from a laptop.
 - `vercel.json` schedules `/api/cron/scan` every 4h (needs `CRON_SECRET`; sub-daily crons need a Pro plan).

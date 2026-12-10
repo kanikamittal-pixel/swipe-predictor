@@ -119,3 +119,43 @@ export async function videoDetails(ids: string[]): Promise<YTVideo[]> {
   }
   return out;
 }
+
+// ---------- keyless fallback: public channel feeds ----------
+// youtube.com/feeds/videos.xml returns a channel's latest 15 uploads with views and likes.
+// No key or quota, but no duration/comments and only 15 videos per channel.
+
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36";
+
+const unescape = (s: string) =>
+  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+/** Look up a channel's UC... id from its @handle page. */
+export async function resolveChannelId(handle: string): Promise<string | null> {
+  const h = handle.startsWith("@") ? handle : `@${handle}`;
+  const res = await fetch(`https://www.youtube.com/${encodeURIComponent(h)}`, { headers: { "User-Agent": UA, "Accept-Language": "en" }, cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.text()).match(/"externalId":"(UC[\w-]{22})"/)?.[1] ?? null;
+}
+
+export async function feedVideos(channelId: string): Promise<{ title: string; videos: YTVideo[] }> {
+  const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`feed ${res.status}`);
+  const xml = await res.text();
+  const title = unescape(xml.match(/<title>([\s\S]*?)<\/title>/)?.[1].trim() ?? channelId);
+  const videos = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
+    const pick = (re: RegExp) => e.match(re)?.[1] ?? "";
+    return {
+      id: pick(/<yt:videoId>(.*?)<\/yt:videoId>/),
+      title: unescape(pick(/<media:title>([\s\S]*?)<\/media:title>/)),
+      description: unescape(pick(/<media:description>([\s\S]*?)<\/media:description>/)),
+      tags: [],
+      publishedAt: pick(/<published>(.*?)<\/published>/),
+      thumbnail: pick(/<media:thumbnail url="(.*?)"/) || undefined,
+      durationSec: 0,
+      views: Number(pick(/<media:statistics views="(\d+)"/) || 0),
+      likes: Number(pick(/<media:starRating count="(\d+)"/) || 0), // the feed's rating count = likes
+      comments: 0,
+    } satisfies YTVideo;
+  });
+  return { title, videos: videos.filter((v) => v.id) };
+}

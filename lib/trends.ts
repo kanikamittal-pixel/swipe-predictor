@@ -4,7 +4,7 @@ import { claudeClient } from "./analyze";
 import { readData, readRuntime, writeRuntime } from "./store";
 import type { Channel, TopicTrend, TrendSnapshot, VideoStat } from "./types";
 import { fetchTranscripts, transcriptOpening } from "./transcripts";
-import { getChannel, recentVideoIds, videoDetails } from "./youtube";
+import { feedVideos, getChannel, recentVideoIds, resolveChannelId, videoDetails } from "./youtube";
 
 export const MAX_MONITORED = 10;
 const WINDOW_DAYS = 14;
@@ -13,9 +13,9 @@ const TRANSCRIPTS_PER_SCAN = Number(process.env.TRANSCRIPTS_PER_SCAN ?? 15);
 
 // ---------- channel list + monitored selection ----------
 
-export async function allChannels(): Promise<{ sample: boolean; channels: Channel[] }> {
-  const d = await readData<{ sample?: boolean; channels: Channel[] }>("channels.json", { channels: [] });
-  return { sample: !!d.sample, channels: d.channels };
+export async function allChannels(): Promise<{ sample: boolean; note?: string; channels: Channel[] }> {
+  const d = await readData<{ sample?: boolean; note?: string; channels: Channel[] }>("channels.json", { channels: [] });
+  return { sample: !!d.sample, note: d.note, channels: d.channels };
 }
 
 export async function getMonitored(): Promise<string[]> {
@@ -137,12 +137,10 @@ export function runScan(reason = "manual"): Promise<TrendSnapshot> {
 }
 
 async function doScan(reason: string): Promise<TrendSnapshot> {
-  if (!process.env.YOUTUBE_API_KEY) {
-    const snap = sampleSnapshot();
-    await writeRuntime("trends.json", snap);
-    return snap;
-  }
-  console.log(`[scan] starting (${reason})`);
+  // With a Data API key: 30 latest uploads per channel with duration + comments.
+  // Without: the public channel feeds (latest 15, views + likes), so real trends work keyless.
+  const useApi = !!process.env.YOUTUBE_API_KEY;
+  console.log(`[scan] starting (${reason}, ${useApi ? "Data API" : "public feeds"})`);
   const { channels } = await allChannels();
   const monitored = await getMonitored();
   const chosen = channels.filter((c) => monitored.includes(c.handle));
@@ -154,6 +152,17 @@ async function doScan(reason: string): Promise<TrendSnapshot> {
   await Promise.all(
     chosen.map(async (ch) => {
       try {
+        if (!useApi) {
+          const id = ch.channelId ?? meta[ch.handle]?.channelId ?? (await resolveChannelId(ch.handle));
+          if (!id) {
+            errors.push(`${ch.name}: channel not found for ${ch.handle}`);
+            return;
+          }
+          meta[ch.handle] = { ...meta[ch.handle], channelId: id };
+          const feed = await feedVideos(id);
+          for (const v of feed.videos) if (new Date(v.publishedAt).getTime() >= cutoff) raw.push({ ch, v });
+          return;
+        }
         const yt = await getChannel({ handle: ch.handle, channelId: ch.channelId ?? meta[ch.handle]?.channelId });
         if (!yt) {
           errors.push(`${ch.name}: channel not found for ${ch.handle}`);
@@ -169,6 +178,12 @@ async function doScan(reason: string): Promise<TrendSnapshot> {
     }),
   );
   await writeRuntime("channel-meta.json", meta);
+  if (!useApi && !raw.length && errors.length === chosen.length) {
+    // Offline or YouTube unreachable: keep the dashboard usable with labelled sample data.
+    const snap = { ...sampleSnapshot(), errors };
+    await writeRuntime("trends.json", snap);
+    return snap;
+  }
 
   const now = Date.now();
   // Titles are clickbait; the first lines of dialogue say what the story actually is.
@@ -206,7 +221,7 @@ async function doScan(reason: string): Promise<TrendSnapshot> {
 
   const snap: TrendSnapshot = {
     scannedAt: new Date().toISOString(),
-    source: "youtube",
+    source: useApi ? "youtube" : "feed",
     windowDays: WINDOW_DAYS,
     channelsScanned: chosen.map((c) => c.name),
     errors,
@@ -259,7 +274,7 @@ function sampleSnapshot(): TrendSnapshot {
     scannedAt: new Date().toISOString(),
     source: "sample",
     windowDays: WINDOW_DAYS,
-    channelsScanned: ["Sample data — add YOUTUBE_API_KEY to scan real channels"],
+    channelsScanned: ["Sample data — YouTube could not be reached"],
     errors: [],
     topics: aggregateTopics(videos),
     videos,
