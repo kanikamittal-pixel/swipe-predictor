@@ -1,0 +1,18 @@
+{
+  "sample": true,
+  "note": "Placeholder list. Replace with the fixed micro-drama channel list from the Excel sheet. 'handle' is the YouTube @handle; 'channelId' (UC...) is optional and filled in automatically on first scan.",
+  "channels": [
+    { "handle": "@ReelShortApp", "name": "ReelShort", "language": "English" },
+    { "handle": "@DramaBoxOfficial", "name": "DramaBox", "language": "English" },
+    { "handle": "@ShortMaxApp", "name": "ShortMax", "language": "English" },
+    { "handle": "@GoodShortApp", "name": "GoodShort", "language": "English" },
+    { "handle": "@FlexTVOfficial", "name": "FlexTV", "language": "English" },
+    { "handle": "@KukuTV", "name": "Kuku TV", "language": "Hindi" },
+    { "handle": "@StoryTVOfficial", "name": "Story TV", "language": "Hindi" },
+    { "handle": "@ChaiShotsApp", "name": "Chai Shots", "language": "Hindi" },
+    { "handle": "@QuickTVOfficial", "name": "Quick TV", "language": "Hindi" },
+    { "handle": "@BingeShortsIN", "name": "Binge Shorts", "language": "Hindi" },
+    { "handle": "@MoboReels", "name": "MoboReels", "language": "English" },
+    { "handle": "@DramaWaveApp", "name": "DramaWave", "language": "English" }
+  ]
+}

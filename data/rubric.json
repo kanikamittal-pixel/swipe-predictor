@@ -1,0 +1,58 @@
+{
+  "version": "placeholder-0.1",
+  "note": "Placeholder rubric. Replace with the Magicroll rubric when it arrives; the analyzer reads this file at request time, so no code change is needed.",
+  "criteria": [
+    {
+      "id": "hook",
+      "name": "Hook in the first 3 seconds",
+      "weight": 0.22,
+      "description": "The opening beat shows conflict, a shock, or an open question before any setup.",
+      "signals_good": ["slap", "secret", "betray", "divorce", "pregnant", "fired", "dead", "?", "!"],
+      "signals_bad": ["once upon", "my name is", "every morning", "introduction"]
+    },
+    {
+      "id": "escalation",
+      "name": "Conflict escalates every beat",
+      "weight": 0.18,
+      "description": "Each beat raises the stakes or changes the power balance. Flat beats lose viewers.",
+      "signals_good": ["reveal", "but", "suddenly", "contract", "revenge", "truth", "trap"],
+      "signals_bad": ["meanwhile", "later that day", "as usual"]
+    },
+    {
+      "id": "exposition",
+      "name": "Low exposition load",
+      "weight": 0.16,
+      "description": "Backstory is shown, not told. Long explanatory dialogue is the most common swipe point mid-episode.",
+      "signals_good": [],
+      "signals_bad": ["remember when", "as you know", "years ago", "let me explain", "the reason is", "flashback"]
+    },
+    {
+      "id": "pacing",
+      "name": "Beat length and pacing",
+      "weight": 0.14,
+      "description": "Vertical micro-drama beats rarely survive past ~15 seconds without a turn.",
+      "max_beat_seconds": 15
+    },
+    {
+      "id": "clarity",
+      "name": "Character clarity",
+      "weight": 0.1,
+      "description": "Viewers can tell who wants what. Too many named characters in one beat causes confusion swipes.",
+      "max_new_characters_per_beat": 2
+    },
+    {
+      "id": "payoff",
+      "name": "Emotional payoff / satisfaction",
+      "weight": 0.1,
+      "description": "Humiliation is answered by a comeback, reveal or face-slap moment within the episode.",
+      "signals_good": ["apologize", "kneel", "regret", "shocked", "owner", "heiress", "ceo"]
+    },
+    {
+      "id": "cliffhanger",
+      "name": "Cliffhanger ending",
+      "weight": 0.1,
+      "description": "The final beat ends on an unresolved question so the viewer swipes to the next episode, not away.",
+      "signals_good": ["?", "who", "door opens", "phone rings", "to be continued", "freeze"]
+    }
+  ]
+}

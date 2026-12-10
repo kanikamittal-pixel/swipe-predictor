@@ -1,0 +1,103 @@
+{
+  "sample": true,
+  "note": "SAMPLE corpus for wiring the RAG pipeline. Video IDs are placeholders, not real YouTube videos. Replace with the historical script + YouTube retention data. Each beat's 'retention' is the share of starting viewers still watching at the END of that beat.",
+  "dramas": [
+    {
+      "id": "s01",
+      "title": "The CEO Was My Delivery Boy — Ep 1",
+      "channel": "Sample Channel A",
+      "videoId": "SAMPLE00001",
+      "beats": [
+        { "start": 0, "end": 4, "text": "Rhea is slapped in front of the whole office by her fiancé, who announces he is marrying the boss's daughter.", "retention": 0.95, "tags": ["cold-open", "humiliation", "slap"] },
+        { "start": 4, "end": 12, "text": "She is fired on the spot; security drags her out as coworkers film her on their phones.", "retention": 0.9, "tags": ["humiliation", "escalation"] },
+        { "start": 12, "end": 21, "text": "Outside in the rain the delivery boy she was rude to that morning holds an umbrella over her and asks: do you want revenge?", "retention": 0.87, "tags": ["open-question", "hidden-identity"] },
+        { "start": 21, "end": 33, "text": "Next morning the fiancé's company receives a buyout notice. The new owner walks in: it is the delivery boy, in a suit.", "retention": 0.84, "tags": ["reveal", "face-slap", "payoff"] },
+        { "start": 33, "end": 41, "text": "He hands Rhea a contract: marry me for one year. The fiancé bursts in shouting her name. Freeze.", "retention": 0.82, "tags": ["cliffhanger", "contract-marriage"] }
+      ]
+    },
+    {
+      "id": "s02",
+      "title": "Saas Ki Saazish — Ep 3",
+      "channel": "Sample Channel B",
+      "videoId": "SAMPLE00002",
+      "beats": [
+        { "start": 0, "end": 9, "text": "Morning in the Malhotra house. The family sits for breakfast and talks about the weather and the upcoming wedding season.", "retention": 0.74, "tags": ["slow-open", "routine"] },
+        { "start": 9, "end": 27, "text": "Mother-in-law explains at length how the family business was founded thirty years ago and why the younger son never joined it.", "retention": 0.55, "tags": ["exposition", "backstory", "monologue"] },
+        { "start": 27, "end": 36, "text": "Daughter-in-law finds a hidden letter in the puja room.", "retention": 0.5, "tags": ["discovery"] },
+        { "start": 36, "end": 44, "text": "She reads it and gasps; the episode ends on her face.", "retention": 0.47, "tags": ["cliffhanger"] }
+      ]
+    },
+    {
+      "id": "s03",
+      "title": "Hidden Heiress Returns — Ep 1",
+      "channel": "Sample Channel A",
+      "videoId": "SAMPLE00003",
+      "beats": [
+        { "start": 0, "end": 3, "text": "A woman in a cleaner's uniform is pushed into a pool at a billionaire's party. Everyone laughs.", "retention": 0.96, "tags": ["cold-open", "humiliation"] },
+        { "start": 3, "end": 10, "text": "She climbs out, and a helicopter lands on the lawn. Bodyguards kneel: Miss, your father is waiting.", "retention": 0.93, "tags": ["reveal", "hidden-identity", "face-slap"] },
+        { "start": 10, "end": 18, "text": "The hostess who pushed her goes pale; her husband's company depends on this woman's family.", "retention": 0.91, "tags": ["payoff", "power-shift"] },
+        { "start": 18, "end": 26, "text": "In the helicopter her father says: your ex-husband is about to marry your sister. Will you stop it?", "retention": 0.89, "tags": ["open-question", "cliffhanger"] }
+      ]
+    },
+    {
+      "id": "s04",
+      "title": "Contract Wife — Ep 5",
+      "channel": "Sample Channel C",
+      "videoId": "SAMPLE00004",
+      "beats": [
+        { "start": 0, "end": 6, "text": "Recap: voiceover summarises what happened in episodes one to four over a montage.", "retention": 0.7, "tags": ["recap", "slow-open"] },
+        { "start": 6, "end": 14, "text": "Ananya confronts Vikram: why did you lie about the contract? He grabs her wrist.", "retention": 0.66, "tags": ["confrontation", "escalation"] },
+        { "start": 14, "end": 30, "text": "Five new relatives arrive for a family function and are introduced one by one by name and relation.", "retention": 0.5, "tags": ["character-overload", "exposition"] },
+        { "start": 30, "end": 38, "text": "Vikram's ex-girlfriend appears at the door holding a baby.", "retention": 0.48, "tags": ["reveal", "cliffhanger"] }
+      ]
+    },
+    {
+      "id": "s05",
+      "title": "Revenge of the Rejected Bride — Ep 2",
+      "channel": "Sample Channel B",
+      "videoId": "SAMPLE00005",
+      "beats": [
+        { "start": 0, "end": 4, "text": "At the mandap, the groom's mother tears off the bride's dupatta: this girl is a fraud!", "retention": 0.95, "tags": ["cold-open", "humiliation", "accusation"] },
+        { "start": 4, "end": 11, "text": "The bride calmly plays a phone recording proving the mother forged the dowry papers.", "retention": 0.92, "tags": ["payoff", "face-slap", "reveal"] },
+        { "start": 11, "end": 19, "text": "Guests turn on the mother; the groom kneels and begs forgiveness.", "retention": 0.9, "tags": ["payoff", "power-shift"] },
+        { "start": 19, "end": 27, "text": "The bride walks out and gets into a car. The driver is the groom's elder brother: I have been waiting for you. Why?", "retention": 0.88, "tags": ["cliffhanger", "open-question"] }
+      ]
+    },
+    {
+      "id": "s06",
+      "title": "Office Romance Gone Wrong — Ep 1",
+      "channel": "Sample Channel C",
+      "videoId": "SAMPLE00006",
+      "beats": [
+        { "start": 0, "end": 8, "text": "Narrator: My name is Kavya and every morning I take the 8:15 metro to my job at a marketing firm.", "retention": 0.68, "tags": ["slow-open", "voiceover", "routine"] },
+        { "start": 8, "end": 20, "text": "She describes her colleagues, her manager, and her dream of becoming creative head one day.", "retention": 0.52, "tags": ["exposition", "monologue"] },
+        { "start": 20, "end": 28, "text": "Her new boss walks in — the man she had a one-night stand with last week.", "retention": 0.5, "tags": ["reveal"] },
+        { "start": 28, "end": 34, "text": "He smiles and says nothing; scene ends.", "retention": 0.47, "tags": ["weak-ending"] }
+      ]
+    },
+    {
+      "id": "s07",
+      "title": "Billionaire's Secret Twin — Ep 4",
+      "channel": "Sample Channel A",
+      "videoId": "SAMPLE00007",
+      "beats": [
+        { "start": 0, "end": 5, "text": "Two identical men in the same suit face each other in the boardroom. One says: which of us did she marry?", "retention": 0.94, "tags": ["cold-open", "open-question", "twin"] },
+        { "start": 5, "end": 13, "text": "Meera remembers the wedding night in a three-second flash: a scar on his hand.", "retention": 0.91, "tags": ["flash", "clue"] },
+        { "start": 13, "end": 22, "text": "She grabs both men's hands. Neither has a scar.", "retention": 0.89, "tags": ["twist", "escalation"] },
+        { "start": 22, "end": 29, "text": "The door opens. A third man walks in with a bandaged hand.", "retention": 0.87, "tags": ["cliffhanger", "reveal"] }
+      ]
+    },
+    {
+      "id": "s08",
+      "title": "Poor Girl, Rich Family — Ep 6",
+      "channel": "Sample Channel C",
+      "videoId": "SAMPLE00008",
+      "beats": [
+        { "start": 0, "end": 5, "text": "Pooja is accused of stealing the family necklace in front of the guests.", "retention": 0.92, "tags": ["cold-open", "accusation"] },
+        { "start": 5, "end": 24, "text": "Long argument between three aunts about whether she is a thief, repeating the same points.", "retention": 0.63, "tags": ["repetition", "argument", "flat"] },
+        { "start": 24, "end": 31, "text": "CCTV footage shows the sister-in-law hiding it.", "retention": 0.6, "tags": ["reveal", "payoff"] },
+        { "start": 31, "end": 36, "text": "Everyone apologises; Pooja smiles. Happy ending.", "retention": 0.55, "tags": ["resolved-ending", "weak-ending"] }
+      ]
+    }
+  ]
+}
